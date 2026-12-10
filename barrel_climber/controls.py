@@ -31,6 +31,8 @@ class FrameEvents:
     back: bool = False
     up_pressed: bool = False
     down_pressed: bool = False
+    left_pressed: bool = False
+    right_pressed: bool = False
     backspace: bool = False
     text: str = ""
 
@@ -56,6 +58,10 @@ def collect_frame(events: Iterable[pygame.event.Event]) -> FrameEvents:
                 f.up_pressed = True
             if k == KEY_DOWN:
                 f.down_pressed = True
+            if k == KEY_LEFT:
+                f.left_pressed = True
+            if k == KEY_RIGHT:
+                f.right_pressed = True
             if k == pygame.K_BACKSPACE:
                 f.backspace = True
             ch = getattr(event, "unicode", "")
@@ -77,6 +83,8 @@ def read_input(keys: Mapping[int, bool], frame: FrameEvents) -> InputState:
         back=frame.back,
         up_pressed=frame.up_pressed,
         down_pressed=frame.down_pressed,
+        left_pressed=frame.left_pressed,
+        right_pressed=frame.right_pressed,
         backspace=frame.backspace,
         text=frame.text,
     )

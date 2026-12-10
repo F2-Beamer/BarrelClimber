@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
+
+from .storage import data_dir, read_json, write_json_atomic
 
 MAX_ENTRIES = 10
 NAME_MAX = 8
 MAX_SCORE = 999_999_999
-MAX_FILE_BYTES = 16 * 1024
 ALLOWED_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 LEGACY_NAME = "???"
 
@@ -60,7 +59,7 @@ class HighScoreTable:
 
 
 def default_path() -> Path:
-    return Path.home() / "BarrelClimber" / "highscore.json"
+    return data_dir() / "highscore.json"
 
 
 def _valid_score(value: object) -> bool:
@@ -70,12 +69,7 @@ def _valid_score(value: object) -> bool:
 
 def load_table(path: Path) -> HighScoreTable:
     """Read the table; a missing, oversized or broken file gives an empty table."""
-    try:
-        if path.stat().st_size > MAX_FILE_BYTES:
-            return HighScoreTable()
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
-        return HighScoreTable()
+    data = read_json(path)
     if not isinstance(data, dict):
         return HighScoreTable()
     if "entries" not in data and _valid_score(data.get("high_score")):
@@ -95,16 +89,7 @@ def load_table(path: Path) -> HighScoreTable:
 def save_table(path: Path, table: HighScoreTable) -> None:
     """Write atomically; failures are ignored so the game keeps running."""
     payload = {"entries": [{"name": e.name, "score": e.score} for e in table.entries]}
-    tmp = path.with_name(path.name + ".tmp")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(json.dumps(payload), encoding="utf-8")
-        os.replace(tmp, path)
-    except OSError:
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
+    write_json_atomic(path, payload)
 
 
 def record_score(path: Path, name: str, score: int) -> tuple[HighScoreTable, int | None]:

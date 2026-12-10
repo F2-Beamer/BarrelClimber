@@ -29,10 +29,15 @@ def _enable_dpi_awareness() -> None:
 
 
 def update_audio(audio, game: Game, music_on: bool) -> bool:
-    """Play this frame's sound events; music runs only while playing. Returns music state."""
+    """Apply volume settings, play this frame's sound events and start/stop the music.
+
+    Music runs while playing and in the options screen (to hear the volume).
+    Returns whether music should now be running.
+    """
+    audio.apply_levels(game.settings.music_level(), game.settings.effects_level())
     for name in game.events:
         audio.play(name)
-    want_music = game.state == State.PLAYING
+    want_music = game.state in (State.PLAYING, State.OPTIONS) and game.settings.music_on
     if want_music and not music_on:
         audio.start_music()
     elif not want_music and music_on:

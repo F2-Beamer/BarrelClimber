@@ -16,12 +16,14 @@ from .levels import LEVELS, Level, get_level
 from .player import Player
 from .highscores import NAME_MAX, HighScoreTable, load_table, record_score, sanitize_name
 from .scoring import Scoring
+from .settings import Settings, load_settings, save_settings
 
 DYING_FRAMES = 90
 LEVEL_CLEAR_FRAMES = 120
 GAME_OVER_MIN_FRAMES = 60
 GAME_OVER_AUTO_FRAMES = 300  # game over screen moves on by itself after 5 s
-MENU_ITEMS = ("START GAME", "HIGH SCORES", "INSTRUCTIONS", "QUIT")
+MENU_ITEMS = ("START GAME", "HIGH SCORES", "INSTRUCTIONS", "OPTIONS", "QUIT")
+OPTION_ITEMS = ("MUSIC", "MUSIC VOLUME", "EFFECTS", "EFFECTS VOLUME", "BACK")
 JUMP_SCORE_HEIGHT = 24  # a barrel this far below the feet still counts as jumped over
 
 Rect = tuple[int, int, int, int]
@@ -39,6 +41,8 @@ class InputState:
     back: bool = False        # Escape, edge-triggered; leaves sub-screens
     up_pressed: bool = False  # edge-triggered arrows for menu navigation
     down_pressed: bool = False
+    left_pressed: bool = False
+    right_pressed: bool = False
     backspace: bool = False
     text: str = ""            # characters typed this frame (name entry)
 
@@ -48,6 +52,7 @@ class State(Enum):
     HIGHSCORES = auto()
     INSTRUCTIONS = auto()
     NAME_ENTRY = auto()
+    OPTIONS = auto()
     PLAYING = auto()
     PAUSED = auto()
     DYING = auto()
@@ -71,8 +76,11 @@ def goal_rect(pos: tuple[int, int]) -> Rect:
 
 
 class Game:
-    def __init__(self, high_score_path: Path) -> None:
+    def __init__(self, high_score_path: Path, settings_path: Path | None = None) -> None:
         self.high_score_path = high_score_path
+        self.settings_path = settings_path or high_score_path.with_name("settings.json")
+        self.settings = Settings()
+        self.option_index = 0
         self.scoring = Scoring()
         self.loop_index = 0
         self.level_index = 0
@@ -87,8 +95,9 @@ class Game:
         self.state = State.MENU
 
     @classmethod
-    def new(cls, high_score_path: Path) -> "Game":
-        game = cls(high_score_path)
+    def new(cls, high_score_path: Path, settings_path: Path | None = None) -> "Game":
+        game = cls(high_score_path, settings_path)
+        game.settings = load_settings(game.settings_path)
         game.table = load_table(high_score_path)
         game.scoring.high_score = game.table.top_score
         return game
@@ -163,6 +172,8 @@ class Game:
             self._step_menu(inp)
         elif self.state == State.NAME_ENTRY:
             self._step_name_entry(inp)
+        elif self.state == State.OPTIONS:
+            self._step_options(inp)
         elif self.state in (State.HIGHSCORES, State.INSTRUCTIONS):
             if inp.enter or inp.back:
                 self.state = State.MENU
@@ -183,8 +194,34 @@ class Game:
             self.state = State.HIGHSCORES
         elif item == "INSTRUCTIONS":
             self.state = State.INSTRUCTIONS
+        elif item == "OPTIONS":
+            self.option_index = 0
+            self.state = State.OPTIONS
         elif item == "QUIT":
             self.quit_requested = True
+
+    def _step_options(self, inp: InputState) -> None:
+        if inp.up_pressed:
+            self.option_index = (self.option_index - 1) % len(OPTION_ITEMS)
+        if inp.down_pressed:
+            self.option_index = (self.option_index + 1) % len(OPTION_ITEMS)
+        item = OPTION_ITEMS[self.option_index]
+        s = self.settings
+        delta = (1 if inp.right_pressed else 0) - (1 if inp.left_pressed else 0)
+        toggle = inp.enter or delta != 0
+        if item == "MUSIC" and toggle:
+            s.music_on = not s.music_on
+        elif item == "EFFECTS" and toggle:
+            s.effects_on = not s.effects_on
+            self.events.append("score")  # audible feedback
+        elif item == "MUSIC VOLUME" and delta:
+            s.change_volume("music", delta)
+        elif item == "EFFECTS VOLUME" and delta:
+            s.change_volume("effects", delta)
+            self.events.append("score")  # preview the new effects volume
+        if inp.back or (item == "BACK" and inp.enter):
+            save_settings(self.settings_path, s)
+            self.state = State.MENU
 
     def _leave_game_over(self) -> None:
         if self.table.qualifies(self.scoring.score):

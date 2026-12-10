@@ -22,6 +22,9 @@ class RecordingAudio:
     def stop_music(self):
         self.music = False
 
+    def apply_levels(self, music, effects):
+        pass
+
 
 def test_long_session_runs_without_errors(tmp_path):
     pygame.init()

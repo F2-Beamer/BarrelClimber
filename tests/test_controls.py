@@ -45,3 +45,10 @@ def test_read_input_combines_held_keys_and_frame():
     assert not inp.jump  # a held Space alone does not jump
     f = collect_frame([key(pygame.K_SPACE, " ")])
     assert read_input(keys, f).jump
+
+
+def test_left_right_edges():
+    f = collect_frame([key(pygame.K_LEFT), key(pygame.K_RIGHT)])
+    assert f.left_pressed and f.right_pressed
+    inp = read_input(defaultdict(bool), f)
+    assert inp.left_pressed and inp.right_pressed

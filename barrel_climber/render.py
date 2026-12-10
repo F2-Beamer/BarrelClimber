@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import pygame
 
-from .constants import BARREL_SIZE, PLAYER_H, PLAYER_W, SCREEN_W, TILE
+from . import __version__
+from .constants import BARREL_SIZE, PLAYER_H, PLAYER_W, SCREEN_H, SCREEN_W, TILE
 from .font import draw_text, draw_text_big_centered, draw_text_centered, text_width
-from .game import GAME_OVER_MIN_FRAMES, MENU_ITEMS, Game, State
+from .game import GAME_OVER_MIN_FRAMES, MENU_ITEMS, OPTION_ITEMS, Game, State
 from .highscores import NAME_MAX
+from .settings import VOLUME_MAX
 from .hammer import HAMMER_HOVER
 
 BLACK = (0, 0, 0)
@@ -17,6 +19,7 @@ CYAN = (60, 200, 230)
 YELLOW = (250, 220, 60)
 GREY = (150, 150, 150)
 SELECTED = YELLOW
+VERSION_TEXT = f"V{__version__}"
 
 INSTRUCTIONS_LINES = (
     "GOAL",
@@ -177,12 +180,13 @@ def _draw_menu(surface: pygame.Surface, game: Game, sprites: dict[str, pygame.Su
         surface.blit(sprites["girder"], (x, 104))
     draw_text_centered(surface, f"HIGH SCORE {game.scoring.high_score:06d}", 120, WHITE)
     for i, item in enumerate(MENU_ITEMS):
-        y = 140 + i * 14
+        y = 136 + i * 14
         if i == game.menu_index:
             draw_text_centered(surface, f"> {item} <", y, SELECTED)
         else:
             draw_text_centered(surface, item, y, WHITE)
     _footer(surface, "UP/DOWN: CHOOSE   ENTER: SELECT")
+    draw_text(surface, VERSION_TEXT, SCREEN_W - text_width(VERSION_TEXT) - 3, SCREEN_H - 7, GREY)
 
 
 def _draw_highscores(surface: pygame.Surface, game: Game, sprites: dict[str, pygame.Surface]) -> None:
@@ -220,9 +224,45 @@ def _draw_name_entry(surface: pygame.Surface, game: Game, sprites: dict[str, pyg
     _footer(surface, "TYPE A-Z 0-9   ENTER: OK")
 
 
+def _draw_options(surface: pygame.Surface, game: Game, sprites: dict[str, pygame.Surface]) -> None:
+    draw_text_big_centered(surface, "OPTIONS", 24, RED, 3)
+    s = game.settings
+    values = {
+        "MUSIC": "ON" if s.music_on else "OFF",
+        "EFFECTS": "ON" if s.effects_on else "OFF",
+    }
+    volumes = {"MUSIC VOLUME": (s.music_volume, s.music_on), "EFFECTS VOLUME": (s.effects_volume, s.effects_on)}
+    for i, item in enumerate(OPTION_ITEMS):
+        y = 76 + i * 24
+        selected = i == game.option_index
+        color = SELECTED if selected else WHITE
+        label = f"> {item}" if selected else f"  {item}"
+        if item == "BACK":
+            draw_text_centered(surface, "> BACK <" if selected else "BACK", y + 8, color)
+            continue
+        draw_text(surface, label, 24, y, color)
+        if item in values:
+            draw_text(surface, values[item], 160, y, color)
+        else:
+            level, active = volumes[item]
+            _volume_bar(surface, 120, y - 1, level, color if active else GREY)
+    _footer(surface, "UP/DOWN: CHOOSE  LEFT/RIGHT: CHANGE")
+
+
+def _volume_bar(surface: pygame.Surface, x: int, y: int, level: int, color: tuple[int, int, int]) -> None:
+    for step in range(VOLUME_MAX):
+        rect = pygame.Rect(x + step * 7, y, 5, 7)
+        if step < level:
+            surface.fill(color, rect)
+        else:
+            pygame.draw.rect(surface, GREY, rect, 1)
+    draw_text(surface, f"{level:2d}", x + VOLUME_MAX * 7 + 2, y + 1, color)
+
+
 _SCREENS = {
     State.MENU: _draw_menu,
     State.HIGHSCORES: _draw_highscores,
     State.INSTRUCTIONS: _draw_instructions,
     State.NAME_ENTRY: _draw_name_entry,
+    State.OPTIONS: _draw_options,
 }

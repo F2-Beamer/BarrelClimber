@@ -79,6 +79,7 @@ class Audio:
         self.enabled = False
         self._sounds: dict[str, pygame.mixer.Sound] = {}
         self._music: pygame.mixer.Sound | None = None
+        self._effects_level = 1.0
         try:
             pygame.mixer.init(frequency=SAMPLE_RATE, size=-16, channels=1)
             spec = pygame.mixer.get_init()
@@ -101,9 +102,21 @@ class Audio:
             samples = interleaved
         return pygame.mixer.Sound(buffer=samples.tobytes())
 
+    def apply_levels(self, music: float, effects: float) -> None:
+        """Set music and effects volume, each 0.0 (silent) to 1.0 (full)."""
+        if not self.enabled:
+            return
+        music = max(0.0, min(1.0, music))
+        effects = max(0.0, min(1.0, effects))
+        self._effects_level = effects
+        if self._music is not None:
+            self._music.set_volume(music)
+        for sound in self._sounds.values():
+            sound.set_volume(effects)
+
     def play(self, name: str) -> None:
         sound = self._sounds.get(name)
-        if self.enabled and sound is not None:
+        if self.enabled and sound is not None and self._effects_level > 0:
             sound.play()
 
     def start_music(self) -> None:
