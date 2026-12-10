@@ -1,10 +1,7 @@
-from collections import defaultdict
-
 import pygame
 import pytest
 
 from barrel_climber.constants import SCALE, SCREEN_H, SCREEN_W
-from barrel_climber.controls import KEY_JUMP, KEY_LEFT, KEY_UP, read_input
 from barrel_climber.display import Display, choose_window_scale, fit_rect
 
 
@@ -50,14 +47,3 @@ def test_fit_rect_uses_integer_scale_and_centers():
 def test_fit_rect_never_below_scale_one():
     assert fit_rect((100, 100)).size == (SCREEN_W, SCREEN_H)
 
-
-def test_read_input_maps_keys():
-    keys = defaultdict(bool, {KEY_LEFT: True, KEY_UP: True, KEY_JUMP: True})
-    inp = read_input(keys, jump_pressed=True, pause_pressed=False)
-    assert inp.left and inp.up and inp.jump
-    assert not inp.right and not inp.down and not inp.pause
-
-
-def test_held_jump_key_alone_does_not_jump():
-    keys = defaultdict(bool, {KEY_JUMP: True})
-    assert read_input(keys, jump_pressed=False, pause_pressed=False).jump is False

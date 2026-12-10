@@ -8,11 +8,11 @@ import pygame
 
 from barrel_climber.audio import Audio
 from barrel_climber.constants import FPS, SCREEN_H, SCREEN_W
-from barrel_climber.controls import KEY_FULLSCREEN, KEY_JUMP, PAUSE_KEYS, read_input
+from barrel_climber.controls import collect_frame, read_input
 from barrel_climber.display import Display
 from barrel_climber.game import Game, State
 from barrel_climber.render import draw_game
-from barrel_climber.scoring import default_high_score_path
+from barrel_climber.highscores import default_path
 from barrel_climber.sprites import build_sprites
 
 
@@ -49,28 +49,20 @@ def main() -> None:
     sprites = build_sprites()
     audio = Audio()
     music_on = False
-    game = Game.new(default_high_score_path())
+    game = Game.new(default_path())
 
     running = True
     while running:
-        jump_pressed = pause_pressed = False
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == KEY_FULLSCREEN:
-                    display.toggle_fullscreen()
-                elif event.key in PAUSE_KEYS:
-                    pause_pressed = True
-                elif event.key == KEY_JUMP:
-                    jump_pressed = True
-        game.step(read_input(pygame.key.get_pressed(), jump_pressed, pause_pressed))
+        frame = collect_frame(pygame.event.get())
+        if frame.fullscreen:
+            display.toggle_fullscreen()
+        game.step(read_input(pygame.key.get_pressed(), frame))
         music_on = update_audio(audio, game, music_on)
         draw_game(canvas, game, sprites)
         display.present(canvas)
         clock.tick(FPS)
+        running = not (frame.quit or game.quit_requested)
 
-    game.save_high_score()
     pygame.quit()
 
 

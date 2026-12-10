@@ -29,7 +29,14 @@ _GLYPHS: dict[str, tuple[str, ...]] = {
     "8": ("###", "#.#", "###", "#.#", "###"), "9": ("###", "#.#", "###", "..#", "##."),
     " ": ("...", "...", "...", "...", "..."), ":": ("...", ".#.", "...", ".#.", "..."),
     "-": ("...", "...", "###", "...", "..."), "!": (".#.", ".#.", ".#.", "...", ".#."),
+    ".": ("...", "...", "...", "...", ".#."), ",": ("...", "...", "...", ".#.", "#.."),
+    "/": ("..#", "..#", ".#.", "#..", "#.."), ">": ("#..", ".#.", "..#", ".#.", "#.."),
+    "_": ("...", "...", "...", "...", "###"), "?": ("##.", "..#", ".#.", "...", ".#."),
+    "=": ("...", "###", "...", "###", "..."), "(": (".#.", "#..", "#..", "#..", ".#."),
+    ")": (".#.", "..#", "..#", "..#", ".#."), "<": ("..#", ".#.", "#..", ".#.", "..#"),
 }
+
+SUPPORTED_CHARS = frozenset(_GLYPHS)
 
 
 def text_width(text: str) -> int:
@@ -48,6 +55,18 @@ def draw_text(surface: pygame.Surface, text: str, x: int, y: int,
             for col, cell in enumerate(line):
                 if cell == "#":
                     surface.fill(color, (gx + col, y + row, 1, 1))
+
+
+def draw_text_big_centered(surface: pygame.Surface, text: str, y: int,
+                           color: tuple[int, int, int], scale: int) -> None:
+    """Centered text enlarged by an integer factor (for titles)."""
+    w = text_width(text)
+    if w == 0:
+        return
+    small = pygame.Surface((w, GLYPH_H), pygame.SRCALPHA)
+    draw_text(small, text, 0, 0, color)
+    big = pygame.transform.scale(small, (w * scale, GLYPH_H * scale))
+    surface.blit(big, ((surface.get_width() - w * scale) // 2, y))
 
 
 def draw_text_centered(surface: pygame.Surface, text: str, y: int,

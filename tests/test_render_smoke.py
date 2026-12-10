@@ -58,6 +58,7 @@ def test_draw_every_level(tmp_path, sprites, index):
 def test_girders_are_visible(tmp_path, sprites):
     surf = pygame.Surface((SCREEN_W, SCREEN_H))
     game = Game.new(tmp_path / "hs.json")
+    game.start_new_game()
     draw_game(surf, game, sprites)
     g = game.level.girders[0]
     assert surf.get_at((g.x1, g.y))[:3] != (0, 0, 0)

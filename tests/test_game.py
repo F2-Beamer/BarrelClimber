@@ -7,13 +7,13 @@ from barrel_climber.constants import (
 )
 from barrel_climber.game import DYING_FRAMES, GAME_OVER_MIN_FRAMES, LEVEL_CLEAR_FRAMES, Game, InputState, State
 from barrel_climber.levels import LEVELS
-from barrel_climber.scoring import load_high_score, save_high_score
 
 NO_INPUT = InputState()
 
 
 def quiet_game(tmp_path, level_index=0):
     g = Game.new(tmp_path / "hs.json")
+    g.start_new_game()
     if level_index:
         g.level_index = level_index
         g.start_level()
@@ -26,12 +26,6 @@ def run(g, frames, inp=NO_INPUT):
         g.step(inp)
 
 
-def test_new_game_loads_high_score(tmp_path):
-    save_high_score(tmp_path / "hs.json", 777)
-    g = Game.new(tmp_path / "hs.json")
-    assert g.scoring.high_score == 777
-    assert g.state == State.PLAYING
-    assert g.scoring.lives == START_LIVES
 
 
 def test_collision_costs_life(tmp_path):
@@ -55,31 +49,8 @@ def test_respawn_after_dying(tmp_path):
     assert g.barrels == []
 
 
-def test_game_over_saves_high_score(tmp_path):
-    p = tmp_path / "hs.json"
-    g = quiet_game(tmp_path)
-    g.scoring.add_points(1200)
-    g.scoring.lives = 1
-    g._die()
-    run(g, DYING_FRAMES)
-    assert g.state == State.GAME_OVER
-    assert load_high_score(p) == 1200
 
 
-def test_game_over_restart_needs_delay_and_jump(tmp_path):
-    g = quiet_game(tmp_path)
-    g.scoring.add_points(500)
-    g.scoring.lives = 1
-    g._die()
-    run(g, DYING_FRAMES)
-    g.step(InputState(jump=True))
-    assert g.state == State.GAME_OVER
-    run(g, GAME_OVER_MIN_FRAMES)
-    g.step(InputState(jump=True))
-    assert g.state == State.PLAYING
-    assert g.scoring.score == 0
-    assert g.scoring.lives == START_LIVES
-    assert g.scoring.high_score == 500
 
 
 def place_player_on_goal(g):
@@ -206,13 +177,6 @@ def test_barrel_on_lower_girder_does_not_score(tmp_path):
     assert g.scoring.score == 0
 
 
-def test_save_never_lowers_stored_high_score(tmp_path):
-    p = tmp_path / "hs.json"
-    g = Game.new(p)  # file missing -> 0
-    save_high_score(p, 9000)  # e.g. written by another instance meanwhile
-    g.scoring.add_points(100)
-    g.save_high_score()
-    assert load_high_score(p) == 9000
 
 
 def test_collected_rivets_stay_collected_after_death(tmp_path):

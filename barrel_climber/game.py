@@ -14,11 +14,14 @@ from .constants import (
 from .hammer import Hammer, HammerState, rects_overlap, smash_check
 from .levels import LEVELS, Level, get_level
 from .player import Player
-from .scoring import Scoring, load_high_score, save_high_score
+from .highscores import NAME_MAX, HighScoreTable, load_table, record_score, sanitize_name
+from .scoring import Scoring
 
 DYING_FRAMES = 90
 LEVEL_CLEAR_FRAMES = 120
 GAME_OVER_MIN_FRAMES = 60
+GAME_OVER_AUTO_FRAMES = 300  # game over screen moves on by itself after 5 s
+MENU_ITEMS = ("START GAME", "HIGH SCORES", "INSTRUCTIONS", "QUIT")
 JUMP_SCORE_HEIGHT = 24  # a barrel this far below the feet still counts as jumped over
 
 Rect = tuple[int, int, int, int]
@@ -30,11 +33,21 @@ class InputState:
     right: bool = False
     up: bool = False
     down: bool = False
-    jump: bool = False
-    pause: bool = False  # true only on the frame the key was pressed
+    jump: bool = False        # Space, edge-triggered; only ever used for jumping
+    pause: bool = False       # Escape or P, edge-triggered
+    enter: bool = False       # Return, edge-triggered; confirms in menus
+    back: bool = False        # Escape, edge-triggered; leaves sub-screens
+    up_pressed: bool = False  # edge-triggered arrows for menu navigation
+    down_pressed: bool = False
+    backspace: bool = False
+    text: str = ""            # characters typed this frame (name entry)
 
 
 class State(Enum):
+    MENU = auto()
+    HIGHSCORES = auto()
+    INSTRUCTIONS = auto()
+    NAME_ENTRY = auto()
     PLAYING = auto()
     PAUSED = auto()
     DYING = auto()
@@ -65,15 +78,26 @@ class Game:
         self.level_index = 0
         self.player = Player()
         self.events: list[str] = []
-        self.state = State.PLAYING
-        self.state_timer = 0
+        self.table = HighScoreTable()
+        self.menu_index = 0
+        self.name_buffer = ""
+        self.last_rank: int | None = None
+        self.quit_requested = False
         self.start_level()
+        self.state = State.MENU
 
     @classmethod
     def new(cls, high_score_path: Path) -> "Game":
         game = cls(high_score_path)
-        game.scoring.high_score = load_high_score(high_score_path)
+        game.table = load_table(high_score_path)
+        game.scoring.high_score = game.table.top_score
         return game
+
+    def start_new_game(self) -> None:
+        self.scoring.reset_game()
+        self.loop_index = 0
+        self.level_index = 0
+        self.start_level()
 
     # --- level handling -------------------------------------------------
     @property
@@ -104,11 +128,6 @@ class Game:
             self.loop_index += 1
         self.start_level()
 
-    def save_high_score(self) -> None:
-        """Write the high score unless the file already holds a higher one."""
-        stored = load_high_score(self.high_score_path)
-        if self.scoring.high_score > stored:
-            save_high_score(self.high_score_path, self.scoring.high_score)
 
     # --- frame update ---------------------------------------------------
     def toggle_pause(self) -> None:
@@ -136,13 +155,55 @@ class Game:
             if self.state_timer <= 0:
                 self.advance_level()
         elif self.state == State.GAME_OVER:
-            if self.state_timer > 0:
-                self.state_timer -= 1
-            elif inp.jump:
-                self.scoring.reset_game()
-                self.loop_index = 0
-                self.level_index = 0
-                self.start_level()
+            self.state_timer += 1
+            ready = self.state_timer >= GAME_OVER_MIN_FRAMES
+            if (ready and inp.enter) or self.state_timer >= GAME_OVER_AUTO_FRAMES:
+                self._leave_game_over()
+        elif self.state == State.MENU:
+            self._step_menu(inp)
+        elif self.state == State.NAME_ENTRY:
+            self._step_name_entry(inp)
+        elif self.state in (State.HIGHSCORES, State.INSTRUCTIONS):
+            if inp.enter or inp.back:
+                self.state = State.MENU
+
+    # --- menus ------------------------------------------------------------
+    def _step_menu(self, inp: InputState) -> None:
+        if inp.up_pressed:
+            self.menu_index = (self.menu_index - 1) % len(MENU_ITEMS)
+        if inp.down_pressed:
+            self.menu_index = (self.menu_index + 1) % len(MENU_ITEMS)
+        if not inp.enter:
+            return
+        item = MENU_ITEMS[self.menu_index]
+        if item == "START GAME":
+            self.start_new_game()
+        elif item == "HIGH SCORES":
+            self.last_rank = None
+            self.state = State.HIGHSCORES
+        elif item == "INSTRUCTIONS":
+            self.state = State.INSTRUCTIONS
+        elif item == "QUIT":
+            self.quit_requested = True
+
+    def _leave_game_over(self) -> None:
+        if self.table.qualifies(self.scoring.score):
+            self.name_buffer = ""
+            self.state = State.NAME_ENTRY
+        else:
+            self.state = State.MENU
+
+    def _step_name_entry(self, inp: InputState) -> None:
+        if inp.backspace:
+            self.name_buffer = self.name_buffer[:-1]
+        if inp.text:
+            typed = "".join(ch for ch in inp.text.upper() if ch.isascii() and ch.isalnum())
+            self.name_buffer = (self.name_buffer + typed)[:NAME_MAX]
+        if inp.enter:
+            name = sanitize_name(self.name_buffer)
+            self.table, self.last_rank = record_score(self.high_score_path, name, self.scoring.score)
+            self.scoring.high_score = max(self.scoring.high_score, self.table.top_score)
+            self.state = State.HIGHSCORES
 
     def _step_playing(self, inp: InputState) -> None:
         p = self.player
@@ -234,5 +295,4 @@ class Game:
 
     def _game_over(self) -> None:
         self.state = State.GAME_OVER
-        self.state_timer = GAME_OVER_MIN_FRAMES
-        self.save_high_score()
+        self.state_timer = 0

@@ -28,6 +28,7 @@ def test_long_session_runs_without_errors(tmp_path):
     sprites = build_sprites()
     canvas = pygame.Surface((SCREEN_W, SCREEN_H))
     game = Game.new(tmp_path / "hs.json")
+    game.start_new_game()
     audio = Audio()
     music_on = False
     seen = set()
@@ -50,6 +51,7 @@ def test_long_session_runs_without_errors(tmp_path):
 
 def test_update_audio_plays_events_and_follows_state(tmp_path):
     game = Game.new(tmp_path / "hs.json")
+    game.start_new_game()
     audio = RecordingAudio()
     game.events = ["jump", "score"]
     assert update_audio(audio, game, False) is True
