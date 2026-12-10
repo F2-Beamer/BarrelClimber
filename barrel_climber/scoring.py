@@ -43,7 +43,7 @@ def load_high_score(path: Path) -> int:
         if path.stat().st_size > MAX_FILE_BYTES:
             return 0
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return 0
     if not isinstance(data, dict):
         return 0

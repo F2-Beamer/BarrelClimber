@@ -195,3 +195,34 @@ def test_falling_to_death_costs_life(tmp_path):
         if g.state != State.PLAYING:
             break
     assert g.state == State.DYING
+
+
+def test_barrel_on_lower_girder_does_not_score(tmp_path):
+    g = quiet_game(tmp_path, level_index=2)  # TOWER: girders 220 and 248 only 28 px apart
+    g.player.x, g.player.y = 100.0, float(220 - PLAYER_H)
+    g.step(InputState(jump=True))
+    g.barrels.append(Barrel(100, 248 - BARREL_SIZE, g.level, -1))
+    run(g, 3)
+    assert g.scoring.score == 0
+
+
+def test_save_never_lowers_stored_high_score(tmp_path):
+    p = tmp_path / "hs.json"
+    g = Game.new(p)  # file missing -> 0
+    save_high_score(p, 9000)  # e.g. written by another instance meanwhile
+    g.scoring.add_points(100)
+    g.save_high_score()
+    assert load_high_score(p) == 9000
+
+
+def test_collected_rivets_stay_collected_after_death(tmp_path):
+    g = quiet_game(tmp_path, level_index=3)
+    rx, surface = g.rivets[0]
+    g.player.x, g.player.y = float(rx), float(surface - PLAYER_H)
+    g.step(NO_INPUT)
+    remaining = len(g.rivets)
+    assert remaining == len(g.level.rivets) - 1
+    g._die()
+    run(g, DYING_FRAMES)
+    assert g.state == State.PLAYING
+    assert len(g.rivets) == remaining

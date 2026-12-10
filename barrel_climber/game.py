@@ -82,12 +82,16 @@ class Game:
 
     def start_level(self) -> None:
         self.level: Level = get_level(self.loop_index, self.level_index)
+        self.rivets: list[tuple[int, int]] = list(self.level.rivets)
+        self._respawn()
+
+    def _respawn(self) -> None:
+        """Restart the current level after a death; collected rivets stay collected."""
         self.player.spawn(self.level)
         self.barrels: list[Barrel] = []
         self.spawner = BarrelSpawner(self.level.spawn_interval)
         self.hammers = [Hammer(p) for p in self.level.hammers]
         self.hammer = HammerState()
-        self.rivets: list[tuple[int, int]] = list(self.level.rivets)
         self.bonus_timer = BONUS_START
         self._bonus_frames = 0
         self.state = State.PLAYING
@@ -101,7 +105,10 @@ class Game:
         self.start_level()
 
     def save_high_score(self) -> None:
-        save_high_score(self.high_score_path, self.scoring.high_score)
+        """Write the high score unless the file already holds a higher one."""
+        stored = load_high_score(self.high_score_path)
+        if self.scoring.high_score > stored:
+            save_high_score(self.high_score_path, self.scoring.high_score)
 
     # --- frame update ---------------------------------------------------
     def toggle_pause(self) -> None:
@@ -121,7 +128,7 @@ class Game:
             self.state_timer -= 1
             if self.state_timer <= 0:
                 if self.scoring.lives > 0:
-                    self.start_level()
+                    self._respawn()
                 else:
                     self._game_over()
         elif self.state == State.LEVEL_CLEAR:
@@ -199,6 +206,9 @@ class Game:
         feet = p.y + PLAYER_H
         for b in self.barrels:
             if b.scored or not b.alive:
+                continue
+            # only barrels rolling on the girder the jump started from count
+            if b.on_girder is None or b.on_girder.y != p.air_start_feet:
                 continue
             bx, by, bw, _ = b.rect()
             if px < bx + bw and bx < px + pw and 0 <= by - feet < JUMP_SCORE_HEIGHT:

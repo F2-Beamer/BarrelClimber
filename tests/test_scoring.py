@@ -70,3 +70,9 @@ def test_save_and_load_roundtrip(tmp_path):
 def test_save_unwritable_path_does_not_raise(tmp_path):
     # the target path is a directory, so writing must fail quietly
     save_high_score(tmp_path, 1234)
+
+
+def test_load_deeply_nested_json_returns_zero(tmp_path):
+    p = tmp_path / "hs.json"
+    p.write_text("[" * 4000)
+    assert load_high_score(p) == 0

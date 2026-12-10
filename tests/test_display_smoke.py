@@ -5,7 +5,7 @@ import pytest
 
 from barrel_climber.constants import SCALE, SCREEN_H, SCREEN_W
 from barrel_climber.controls import KEY_JUMP, KEY_LEFT, KEY_UP, read_input
-from barrel_climber.display import Display, fit_rect
+from barrel_climber.display import Display, choose_window_scale, fit_rect
 
 
 @pytest.fixture
@@ -17,7 +17,15 @@ def display():
 
 
 def test_window_has_scaled_size(display):
-    assert pygame.display.get_surface().get_size() == (SCREEN_W * SCALE, SCREEN_H * SCALE)
+    assert pygame.display.get_surface().get_size() == (SCREEN_W * display.scale, SCREEN_H * display.scale)
+
+
+def test_window_scale_fits_small_screens():
+    assert choose_window_scale((1920, 1080)) == SCALE
+    assert choose_window_scale((3840, 2160)) == SCALE
+    assert choose_window_scale((1366, 768)) == 2
+    assert choose_window_scale((1280, 800)) == 2
+    assert choose_window_scale((640, 480)) == 1
 
 
 def test_present_accepts_game_surface(display):
@@ -29,7 +37,7 @@ def test_fullscreen_toggle_returns_to_window(display):
     assert display.fullscreen is True
     display.toggle_fullscreen()
     assert display.fullscreen is False
-    assert pygame.display.get_surface().get_size() == (SCREEN_W * SCALE, SCREEN_H * SCALE)
+    assert pygame.display.get_surface().get_size() == (SCREEN_W * display.scale, SCREEN_H * display.scale)
 
 
 def test_fit_rect_uses_integer_scale_and_centers():

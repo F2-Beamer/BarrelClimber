@@ -7,6 +7,22 @@ import pygame
 from .constants import SCALE, SCREEN_H, SCREEN_W, TITLE
 
 WINDOW_SIZE = (SCREEN_W * SCALE, SCREEN_H * SCALE)
+WINDOW_MARGIN_H = 80  # room for the title bar and the Windows taskbar
+
+
+def choose_window_scale(desktop_size: tuple[int, int]) -> int:
+    """Largest integer scale up to SCALE whose window fits on the desktop."""
+    w, h = desktop_size
+    fit = min(w // SCREEN_W, (h - WINDOW_MARGIN_H) // SCREEN_H)
+    return max(1, min(SCALE, fit))
+
+
+def _desktop_size() -> tuple[int, int]:
+    try:
+        sizes = pygame.display.get_desktop_sizes()
+    except (pygame.error, AttributeError):
+        sizes = []
+    return sizes[0] if sizes else WINDOW_SIZE
 
 
 def fit_rect(window_size: tuple[int, int]) -> pygame.Rect:
@@ -22,7 +38,9 @@ class Display:
     def __init__(self, fullscreen: bool = False) -> None:
         pygame.display.set_caption(TITLE)
         self.fullscreen = False
-        self._window = pygame.display.set_mode(WINDOW_SIZE)
+        self.scale = choose_window_scale(_desktop_size())
+        self.window_size = (SCREEN_W * self.scale, SCREEN_H * self.scale)
+        self._window = pygame.display.set_mode(self.window_size)
         if fullscreen:
             self.toggle_fullscreen()
 
@@ -36,7 +54,7 @@ class Display:
             pygame.display.quit()
             pygame.display.init()
             pygame.display.set_caption(TITLE)
-            self._window = pygame.display.set_mode(WINDOW_SIZE)
+            self._window = pygame.display.set_mode(self.window_size)
 
     def present(self, surface: pygame.Surface) -> None:
         target = fit_rect(self._window.get_size())

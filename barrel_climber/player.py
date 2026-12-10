@@ -20,7 +20,7 @@ class Player:
         self.state = "stand"
         self.facing = 1
         self.ladder: Ladder | None = None
-        self._air_start_feet = 0.0
+        self.air_start_feet = 0.0
 
     # --- geometry -------------------------------------------------------
     @property
@@ -69,7 +69,7 @@ class Player:
             self.state = "jump"
             self.vy = JUMP_VY
             self.vx = direction * WALK_SPEED
-            self._air_start_feet = self.feet
+            self.air_start_feet = self.feet
             return
         if up or down:
             ladder = self._ladder_at(level, going_up=up)
@@ -89,7 +89,7 @@ class Player:
             self.state = "fall"
             self.vx = 0.0
             self.vy = 0.0
-            self._air_start_feet = self.feet
+            self.air_start_feet = self.feet
 
     def _update_climb(self, up: bool, down: bool) -> None:
         lad = self.ladder
@@ -121,7 +121,7 @@ class Player:
                 if prev_feet <= g.y <= self.feet and g.x1 <= center < g.x2:
                     self._set_feet(float(g.y))
                     self.vx = self.vy = 0.0
-                    drop = g.y - self._air_start_feet
+                    drop = g.y - self.air_start_feet
                     self.state = "dead" if drop > MAX_SAFE_DROP else "stand"
                     return
         if self.y > SCREEN_H:
