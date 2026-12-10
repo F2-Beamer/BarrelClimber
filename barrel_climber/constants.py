@@ -34,3 +34,7 @@ WALK_SPEED = 1.0
 CLIMB_SPEED = 1.0
 BARREL_SPEED = 1.0
 LOOP_SPEEDUP = 1.1  # barrel speed multiplier per completed loop
+
+# Hammer
+HAMMER_DURATION_FRAMES = 600
+HAMMER_REACH = 10  # pixels in front of the player
